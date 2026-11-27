@@ -160,7 +160,7 @@ async function setupOrderView() {
   let submitting = false;
   let activeCategory = menuCategories[0];
   const menuPoller = createPoller(refreshMenu, {
-    interval: 5000,
+    interval: 30000,
     shouldRun: () => !form.hidden,
     onError: () => setConnectionStatus(false)
   });
@@ -480,11 +480,14 @@ async function setupAdminView() {
     onError: () => setConnectionStatus(false)
   });
   const menuPoller = createPoller(refreshAdminMenu, {
-    interval: 5000,
+    interval: 30000,
     shouldRun: () => Boolean(adminPin) && !document.querySelector("#menu-panel").hidden,
     onError: () => setConnectionStatus(false)
   });
-  const statsPoller = createPoller(refreshMonthlyStats, {
+  const statsPoller = createPoller(() => {
+    // Historical months refresh on selection or reopening, not on a timer.
+    if (statsMonth.value === todayInSeoul().slice(0, 7)) return refreshMonthlyStats();
+  }, {
     interval: 30000,
     shouldRun: () => Boolean(adminPin) && !statsPanel.hidden && !deletingMonth,
     onError: () => setConnectionStatus(false)
@@ -499,6 +502,9 @@ async function setupAdminView() {
       panels.forEach((panel) => { panel.hidden = panel.id !== `${tab.dataset.adminTab}-panel`; });
       menuPoller.refresh();
       statsPoller.refresh();
+      if (tab.dataset.adminTab === "stats" && adminPin && statsMonth.value !== todayInSeoul().slice(0, 7)) {
+        refreshMonthlyStats().catch(() => setConnectionStatus(false));
+      }
     });
   });
 

@@ -216,6 +216,8 @@ async function fixture(options = {}) {
   await f.tab("menu");
   assert.equal(f.count("list_menu_items"), 1, "Opening menus fetches immediately");
   await f.advance(5000);
+  assert.equal(f.count("list_menu_items"), 1, "Unchanged menus must not be fetched every five seconds");
+  await f.advance(25000);
   assert.equal(f.count("list_menu_items"), 2);
   await f.tab("stats");
   const menuCalls = f.count("list_menu_items");
@@ -272,6 +274,8 @@ async function fixture(options = {}) {
   await f.element("new-order-button").emit("click");
   assert.equal(f.count("list_menu_items"), initialMenuCalls + 1, "Opening the menu refreshes it immediately");
   await f.advance(5000);
+  assert.equal(f.count("list_menu_items"), initialMenuCalls + 1);
+  await f.advance(25000);
   assert.equal(f.count("list_menu_items"), initialMenuCalls + 2);
 }
 
@@ -297,3 +301,26 @@ async function fixture(options = {}) {
 }
 
 console.log("App polling: active panels only, foreground chime cadence, hidden/offline resume, isolated stats failures, and completed/missing ticket cleanup passed.");
+
+{
+  const f = await fixture();
+  await f.login();
+  await f.tab("stats");
+  f.element("stats-month").value = "2026-10";
+  await f.element("stats-month").emit("change");
+  const pastReads = f.count("admin_list_orders_by_month");
+  await f.advance(90000);
+  assert.equal(f.count("admin_list_orders_by_month"), pastReads, "Past months must not be downloaded repeatedly");
+  await f.tab("orders");
+  await f.tab("stats");
+  assert.equal(f.count("admin_list_orders_by_month"), pastReads + 1, "Reopening a past month must fetch corrections");
+  f.element("stats-month").value = "2026-11";
+  await f.element("stats-month").emit("change");
+  const currentReads = f.count("admin_list_orders_by_month");
+  await f.advance(30000);
+  assert.equal(f.count("admin_list_orders_by_month"), currentReads + 1, "Returning to the current month resumes automatic updates");
+  await f.tab("orders");
+  await f.advance(30000);
+  assert.equal(f.count("admin_list_orders_by_month"), currentReads + 1, "Hidden statistics remain paused");
+}
+console.log("Reduced reads: 30-second menus, on-demand historical months, and current-month updates passed.");
